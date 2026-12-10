@@ -7,6 +7,9 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+// Validade do token de sessão do backoffice (7 dias)
+export const JWT_EXPIRES_IN_SECONDS = 7 * 24 * 60 * 60;
+
 class UserService {
   getAll = async (): Promise<IUser[]> => {
     try {
@@ -64,6 +67,7 @@ class UserService {
             role: foundUser.role,
           },
           process.env.SECRET_KEY,
+          { expiresIn: JWT_EXPIRES_IN_SECONDS },
         );
       } else {
         throw new Error('SECRET_KEY is not set');

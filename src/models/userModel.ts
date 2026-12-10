@@ -12,6 +12,14 @@ const UserSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   password: { type: String, required: true },
   role: { type: String, default: 'USER' },
+}, {
+  toJSON: {
+    // Nunca devolver o hash da password nas respostas da API
+    transform: (_doc, ret: Record<string, unknown>) => {
+      delete ret.password;
+      return ret;
+    },
+  },
 });
 
 export default mongoose.model<IUser>("User", UserSchema);

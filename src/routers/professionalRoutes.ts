@@ -8,7 +8,7 @@ const router = Router();
 
 router.get("/professionals", ProfessionalController.getAll);
 router.get("/professional/:id", ProfessionalController.getById);
-router.post("/professional/create",  upload.single("image"), ProfessionalController.create);
+router.post("/professional/create", checkRole(['ADMIN']), upload.single("image"), ProfessionalController.create);
 router.put("/professional/:id", checkRole(['ADMIN']),  upload.single("image"), ProfessionalController.update);
 router.delete("/professional/:id",checkRole(['ADMIN']), ProfessionalController.delete);
 

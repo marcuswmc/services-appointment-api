@@ -9,6 +9,7 @@ router.get('/users', checkRole(['ADMIN']), UserController.getAll);
 router.get('/users/:id', checkRole(['ADMIN']), UserController.getOne);
 router.post(
   '/register',
+  checkRole(['ADMIN']),
   [
     check('name').notEmpty().withMessage('User name is required.'),
     check('email').isEmail().withMessage('Invalid email format'),
