@@ -27,8 +27,9 @@ export function checkRole(roles: string[]) {
 
       next();
     } catch (error) {
-      res.status(403).json({ 
-        error: "Access forbidden. Invalid or expired token." 
+      // 401 (e não 403) para o backoffice saber que tem de voltar a fazer login
+      res.status(401).json({
+        error: "Unauthorized. Invalid or expired token."
       });
       return;
     }

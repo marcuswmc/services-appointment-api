@@ -2,7 +2,24 @@ import { Resend } from "resend";
 
 import "dotenv/config";
 
-const resend = new Resend("re_qqaKXqKn_DWDCrmkYcyiv3StYe1iXA1HX");
+const resend = process.env.RESEND_API_KEY
+  ? new Resend(process.env.RESEND_API_KEY)
+  : null;
+
+if (!resend) {
+  console.error("RESEND_API_KEY não definida: os emails não vão ser enviados.");
+}
+
+// Remetente configurável (em dev, com uma conta Resend de teste, usar p.ex. "Sattis Dev <onboarding@resend.dev>")
+const EMAIL_FROM = process.env.EMAIL_FROM || "Sattis Studio <update@sattis.me>";
+
+const sendEmail = async (message: { to: string; subject: string; html: string }) => {
+  if (!resend) return;
+  const { error } = await resend.emails.send({ from: EMAIL_FROM, ...message });
+  if (error) {
+    console.error(`Falha ao enviar email "${message.subject}" para ${message.to}:`, error);
+  }
+};
 
 const emailTemplate = (title: string, content: string, footerLinks: string) => `
 <!DOCTYPE html>
@@ -166,8 +183,7 @@ export const sendConfirmationEmail = async (
     '<div style="text-align: center;"><a href="https://www.instagram.com/s4ttis" target="_blank" style="color:#888; text-decoration:none; text-align: center;">Instagram </a> | <a href="https://sattis.me" target="_blank" style="color:#888; text-decoration:none; text-align: center;"> Visite nosso site</a></div>'
   );
 
-  await resend.emails.send({
-    from: "Sattis Studio <update@sattis.me>",
+  await sendEmail({
     to,
     subject,
     html,
@@ -193,8 +209,7 @@ export const sendFailedBookingEmail = async (
     <p>Atenciosamente,<br/>Equipa Sattis</p>
   `;
 
-  await resend.emails.send({
-    from: "Sattis Studio <update@sattis.me>",
+  await sendEmail({
     to,
     subject,
     html,
@@ -229,8 +244,7 @@ export const sendCancellationEmail = async (
     '<a href="https://www.instagram.com/s4ttis" target="_blank">Instagram</a> | <a href="https://sattis.me" target="_blank">Site</a>'
   );
 
-  await resend.emails.send({
-    from: "Sattis Studio <update@sattis.me>",
+  await sendEmail({
     to,
     subject,
     html,
@@ -266,8 +280,7 @@ export const sendAdminNotificationEmail = async (appointmentDetails: {
     '<a href="https://www.instagram.com/s4ttis" target="_blank">Instagram</a> | <a href="https://sattis.me" target="_blank">Site</a>'
   );
 
-  await resend.emails.send({
-    from: "Sattis Studio <update@sattis.me>",
+  await sendEmail({
     to: adminEmail,
     subject,
     html,

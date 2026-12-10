@@ -30,7 +30,25 @@ class AppointmentController {
 
   create = async (req: Request, res: Response) => {
     try {
-      const newAppointment = await AppointmentService.create(req.body);
+      // Só aceita os campos que o cliente pode definir (status, isMissed, cancelToken ficam com os valores do servidor)
+      const {
+        customerName,
+        customerEmail,
+        customerPhone,
+        serviceId,
+        professionalId,
+        date,
+        time,
+      } = req.body;
+      const newAppointment = await AppointmentService.create({
+        customerName,
+        customerEmail,
+        customerPhone,
+        serviceId,
+        professionalId,
+        date,
+        time,
+      } as IAppointment);
       res.status(201).json(newAppointment);
     } catch (error: any) {
       console.error("Failed to create appointment:", error);

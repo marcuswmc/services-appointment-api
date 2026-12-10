@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { Request, Response } from 'express';
 import { IUser } from '../models/userModel.js';
-import userService from '../services/userService.js';
+import userService, { JWT_EXPIRES_IN_SECONDS } from '../services/userService.js';
 import { validationResult } from 'express-validator';
 
 class UserController {
@@ -32,8 +32,9 @@ class UserController {
     try {
       const errors = validationResult(req);
       
-      if (!errors.isEmpty) {
+      if (!errors.isEmpty()) {
         res.status(422).json({ errors: errors.array() });
+        return;
       }
 
       const userToCreate: IUser = req.body;
@@ -66,7 +67,7 @@ class UserController {
       res.json({
         user,
         token: accessToken, // Mudando de "accessToken" para "token"
-        expires: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        expires: new Date(Date.now() + JWT_EXPIRES_IN_SECONDS * 1000).toISOString(),
       });
     } catch (error) {
       console.error("Login error:", error);
