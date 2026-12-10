@@ -66,7 +66,8 @@ class AppointmentService {
     appointment.cancelToken = new Types.ObjectId();
     await appointment.save();
 
-    const cancelLink = `https://sattis.me/cancel/${appointment.cancelToken}`;
+    const siteUrl = process.env.SITE_URL || "https://sattis.me";
+    const cancelLink = `${siteUrl}/cancel/${appointment.cancelToken}`;
     const details = {
       date,
       time,

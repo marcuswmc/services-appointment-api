@@ -93,20 +93,22 @@ src/
    ```env
    PORT=5000
    MONGO_URI=your_mongodb_connection_string
-   JWT_SECRET=your_jwt_secret
+   SECRET_KEY=your_jwt_secret
    NODE_ENV=development
-   
-   # Email Configuration
-   EMAIL_HOST=your_email_host
-   EMAIL_PORT=587
-   EMAIL_USER=your_email_user
-   EMAIL_PASS=your_email_password
+
+   # Email (Resend)
+   RESEND_API_KEY=re_your_key
+   EMAIL_FROM="Sattis Studio <update@sattis.me>"   # optional; in dev with a test account: "Sattis Dev <onboarding@resend.dev>"
+   ADMIN_EMAIL=admin_notifications@example.com      # optional; receives "new booking" emails
+   SITE_URL=https://sattis.me                       # optional; base of the cancel link in emails (http://localhost:3000 in dev)
    
    # Cloudinary Configuration
    CLOUDINARY_CLOUD_NAME=your_cloud_name
    CLOUDINARY_API_KEY=your_api_key
    CLOUDINARY_API_SECRET=your_api_secret
    ```
+
+> Use Node 24 or lower: `jsonwebtoken@9` depends on `SlowBuffer`, removed in Node 25+.
 
 4. **Build and Run**
    ```bash
@@ -208,12 +210,13 @@ Professional profile images are handled through Cloudinary integration using Mul
 |----------|-------------|----------|
 | `PORT` | Server port | No (default: 5000) |
 | `MONGO_URI` | MongoDB connection string | Yes |
-| `JWT_SECRET` | JWT signing secret | Yes |
+| `SECRET_KEY` | JWT signing secret (tokens expire after 7 days) | Yes |
 | `NODE_ENV` | Environment mode | No |
-| `EMAIL_HOST` | SMTP host | Yes |
-| `EMAIL_PORT` | SMTP port | Yes |
-| `EMAIL_USER` | SMTP username | Yes |
-| `EMAIL_PASS` | SMTP password | Yes |
+| `RESEND_API_KEY` | Resend API key (emails are skipped and an error is logged if missing) | Yes |
+| `EMAIL_FROM` | Sender address | No (default: `Sattis Studio <update@sattis.me>`) |
+| `ADMIN_EMAIL` | Receives new-booking notifications | No |
+| `SITE_URL` | Site base URL used in cancel links | No (default: `https://sattis.me`) |
+| `BACKEND_URL` | API base URL used in the cancel confirmation response | No |
 | `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name | Yes |
 | `CLOUDINARY_API_KEY` | Cloudinary API key | Yes |
 | `CLOUDINARY_API_SECRET` | Cloudinary API secret | Yes |
