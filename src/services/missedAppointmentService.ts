@@ -18,15 +18,28 @@ const toTextPattern = (text: string): string =>
     })
     .join("");
 
-/** Nome, email ou telefone (o telefone ignora espaços e indicativo). */
+/** Só os dígitos, sem o indicativo de Portugal (+351, 00351 ou 351 + 9 dígitos). */
+const toPhoneDigits = (search: string): string =>
+  search
+    .replace(/[^\d+]/g, "")
+    .replace(/^(?:(?:\+|00)351|351(?=\d{9}$))/, "")
+    .replace(/\D/g, "");
+
+/**
+ * Nome, email ou telefone. Mesmas regras da pesquisa do backoffice (customer-search.ts):
+ * todas as palavras têm de aparecer no nome ou no email, por qualquer ordem.
+ */
 const buildCustomerSearch = (search: string) => {
-  const text = new RegExp(toTextPattern(search), "i");
-  const conditions: Record<string, RegExp>[] = [
-    { customerName: text },
-    { customerEmail: text },
+  const words = search.split(/\s+/).map((word) => new RegExp(toTextPattern(word), "i"));
+  const conditions: object[] = [
+    {
+      $and: words.map((word) => ({
+        $or: [{ customerName: word }, { customerEmail: word }],
+      })),
+    },
   ];
 
-  const digits = search.replace(/\D/g, "");
+  const digits = toPhoneDigits(search);
   if (digits.length >= 3 && /^[\d\s()+.-]+$/.test(search)) {
     conditions.push({ customerPhone: new RegExp(digits.split("").join("\\D*")) });
   }
