@@ -1,4 +1,5 @@
 import AppointmentModel, { IAppointment } from "../models/appointmentModel";
+import { nowInStudio } from "../utils/time";
 
 const CANDIDATES_LIMIT = 30;
 
@@ -6,10 +7,6 @@ const CANDIDATES_LIMIT = 30;
 const EMAIL_COLLATION = { locale: "en", strength: 2 };
 
 const ACCENT_GROUPS = ["aáàâãä", "eéèêë", "iíìîï", "oóòôõö", "uúùûü", "cç", "nñ"];
-
-/** Data de hoje (yyyy-MM-dd) em Lisboa; o servidor corre em UTC. */
-const todayInLisbon = (): string =>
-  new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Lisbon" }).format(new Date());
 
 /** Texto literal → regex que ignora acentos ("jose" encontra "José"). */
 const toTextPattern = (text: string): string =>
@@ -49,7 +46,7 @@ class MissedAppointmentService {
   findCandidates = async (search: string): Promise<IAppointment[]> => {
     return AppointmentModel.find({
       isMissed: { $ne: true },
-      date: { $lte: todayInLisbon() },
+      date: { $lte: nowInStudio().date },
       $or: buildCustomerSearch(search),
     })
       .select("-cancelToken")
@@ -60,7 +57,7 @@ class MissedAppointmentService {
 
   /** Uma marcação só pode ter falta a partir do próprio dia. */
   isInFuture = (appointment: IAppointment): boolean =>
-    appointment.date > todayInLisbon();
+    appointment.date > nowInStudio().date;
 
   setMissed = async (
     id: string,
