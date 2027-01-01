@@ -73,6 +73,7 @@ src/
 - `time`: Appointment time
 - `status`: Appointment status (CONFIRMED/CANCELED/FINISHED)
 - `isMissed`: Missed appointment flag
+- `canceledAt`: When the appointment was canceled (absent on older cancellations)
 - `cancelToken`: Unique token for cancellation
 
 ## 🔧 Installation

@@ -22,6 +22,7 @@ class AppointmentController {
       );
       if (!appointment) {
         res.status(404).json({ message: "Appointment not found" });
+        return;
       }
 
       res.json(appointment);
@@ -76,6 +77,7 @@ class AppointmentController {
 
       if (!["CANCELED", "FINISHED"].includes(status)) {
         res.status(400).json({ message: "Invalid status" });
+        return;
       }
 
       const updatedAppointment = await AppointmentService.updateStatus(
@@ -85,6 +87,7 @@ class AppointmentController {
 
       if (!updatedAppointment) {
         res.status(404).json({ message: "Appointment not found" });
+        return;
       }
 
       res.json(updatedAppointment);
@@ -102,6 +105,7 @@ class AppointmentController {
         res
           .status(404)
           .json({ message: "Appointment not found or already canceled" });
+        return;
       }
 
       // Pergunta ao usuário antes de cancelar
@@ -131,6 +135,7 @@ class AppointmentController {
         res
           .status(404)
           .json({ message: "Appointment not found or already canceled" });
+        return;
       }
 
       res.json({ message: "Appointment successfully canceled" });

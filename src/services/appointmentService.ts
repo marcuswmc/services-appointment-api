@@ -88,15 +88,19 @@ class AppointmentService {
     id: string,
     status: string
   ): Promise<IAppointment | null> => {
-    const updated = await AppointmentModel.findByIdAndUpdate(
-      id,
-      { status },
+    const canceling = status === "CANCELED";
+    const updated = await AppointmentModel.findOneAndUpdate(
+      canceling ? { _id: id, status: { $ne: "CANCELED" } } : { _id: id },
+      canceling
+        ? { status, canceledAt: new Date() }
+        : { status, $unset: { canceledAt: 1 } },
       { new: true }
     ).populate("serviceId professionalId");
 
-    if (!updated) return null;
+    // Não existe, ou já estava cancelada: mantém a hora original e não repete o email
+    if (!updated) return this.getById(id);
 
-    if (status === "CANCELED") {
+    if (canceling) {
       const details = {
         date: updated.date,
         time: updated.time,
@@ -116,7 +120,7 @@ class AppointmentService {
   cancelByToken = async (token: string): Promise<IAppointment | null> => {
     const appt = await AppointmentModel.findOneAndUpdate(
       { cancelToken: token, status: "CONFIRMED" },
-      { status: "CANCELED" },
+      { status: "CANCELED", canceledAt: new Date() },
       { new: true }
     ).populate("serviceId professionalId");
 
