@@ -8,11 +8,9 @@ import {
   sendCancellationEmail,
   sendFailedBookingEmail,
 } from "../services/emailService";
-
-const AVAILABLE_APPOINTMENT_SLOTS = [
-  { start: "09:30", end: "12:30" },
-  { start: "14:30", end: "19:45" },
-];
+import ScheduleService, { ScheduleError } from "./scheduleService";
+import { lastStartFor } from "../models/scheduleTypes";
+import { isValidDate, nowInStudio, toMinutes, toTimeString } from "../utils/time";
 
 class AppointmentService {
   getAll = async (): Promise<IAppointment[]> => {
@@ -27,25 +25,29 @@ class AppointmentService {
     const { serviceId, professionalId, date, time, customerEmail, customerName } = data;
 
     const service = await ServiceModel.findById(serviceId);
-    if (!service) throw new Error("Service not found.");
+    if (!service) throw new ScheduleError("Service not found.", 404);
     const duration = service.duration;
 
-    if (!this.isWithinAppointmentHours(time, duration)) {
-      throw new Error("Selected time is outside of available appointment hours.");
-    }
-
-    const existing = await AppointmentModel.find({
-      professionalId: new Types.ObjectId(professionalId),
-      date,
-      status: "CONFIRMED",
-    }).populate("serviceId");
-
-    if (this.hasTimeConflict(existing, time, duration)) {
-      throw new Error("Professional is already booked for this time.");
-    }
-
     const professional = await ProfessionalModel.findById(professionalId);
-    if (!professional) throw new Error("Professional not found.");
+    if (!professional) throw new ScheduleError("Professional not found.", 404);
+
+    // Mesma lógica que alimenta os horários do site: agenda, bloqueios, marcações e horas passadas
+    const availableSlots = await this.computeAvailableSlots(
+      String(professionalId),
+      String(serviceId),
+      date
+    );
+    if (!availableSlots.includes(time)) {
+      const existing = await AppointmentModel.find({
+        professionalId: new Types.ObjectId(professionalId),
+        date,
+        status: "CONFIRMED",
+      }).populate("serviceId");
+      if (this.hasTimeConflict(existing, time, duration)) {
+        throw new ScheduleError("Professional is already booked for this time.", 409);
+      }
+      throw new ScheduleError("Selected time is not available.", 409);
+    }
 
     const updatedExisting = await AppointmentModel.find({
       professionalId: new Types.ObjectId(professionalId),
@@ -59,7 +61,7 @@ class AppointmentService {
         time,
         professionalName: professional.name,
       });
-      throw new Error("Time slot has been taken while processing. User notified via email.");
+      throw new ScheduleError("Time slot has been taken while processing. User notified via email.", 409);
     }
 
     const appointment = await AppointmentModel.create(data);
@@ -130,14 +132,26 @@ class AppointmentService {
     return appt;
   };
 
+  /**
+   * Horários livres de um profissional para um serviço numa data.
+   * Os períodos e bloqueios vêm da agenda (ScheduleService.resolveDay); os slots avançam
+   * de `duration` em `duration` a partir do início de cada período (ou do fim de cada ocupação).
+   */
   computeAvailableSlots = async (
     professionalId: string,
     serviceId: string,
     date: string
   ): Promise<string[]> => {
+    if (!isValidDate(date)) throw new ScheduleError("Invalid date (expected yyyy-MM-dd).");
+    const now = nowInStudio();
+    if (date < now.date) return [];
+
     const service = await ServiceModel.findById(serviceId);
-    if (!service) throw new Error("Service not found");
+    if (!service) throw new ScheduleError("Service not found", 404);
     const duration = service.duration;
+
+    const day = await ScheduleService.resolveDay(professionalId, date);
+    if (day.periods.length === 0) return [];
 
     const apps = await AppointmentModel.find({
       professionalId: new Types.ObjectId(professionalId),
@@ -145,47 +159,38 @@ class AppointmentService {
       status: "CONFIRMED",
     }).populate("serviceId");
 
-    const busy = apps
-      .map((appt) => {
+    // Marcações e bloqueios da agenda contam da mesma forma: tempo ocupado
+    const busy = [
+      ...apps.map((appt) => {
         const d = (appt.serviceId as any).duration as number;
-        const start = this.toMinutes(appt.time);
+        const start = toMinutes(appt.time);
         return { start, end: start + d };
-      })
-      .sort((a, b) => a.start - b.start);
+      }),
+      ...day.blocks.map((b) => ({ start: toMinutes(b.from), end: toMinutes(b.to) })),
+    ].sort((a, b) => a.start - b.start);
 
     const slots: string[] = [];
 
-    for (const period of AVAILABLE_APPOINTMENT_SLOTS) {
-      const blockStart = this.toMinutes(period.start);
-      const blockEnd = this.toMinutes(period.end);
-      const lastPossibleStart = this.getLastPossibleStartTime(blockEnd, duration);
-      const effectiveBlockEnd = Math.min(blockEnd, lastPossibleStart);
+    for (const period of day.periods) {
+      const periodStart = toMinutes(period.start);
+      const lastStart = toMinutes(lastStartFor(period, duration));
 
-      let cursor = blockStart;
+      let cursor = periodStart;
+      const periodBusy = busy.filter((i) => i.start < lastStart && i.end > periodStart);
 
-      const blockBusy = busy.filter(i => i.start < blockEnd && i.end > blockStart);
-
-      for (const iv of blockBusy) {
-        this.pushSlots(cursor, iv.start, duration, slots, blockBusy, effectiveBlockEnd, apps);
-        cursor = iv.end;
+      for (const iv of periodBusy) {
+        this.pushSlots(cursor, iv.start, duration, slots, busy, lastStart, apps);
+        // Um bloqueio pode conter uma marcação: nunca voltar atrás
+        cursor = Math.max(cursor, iv.end);
       }
 
-      this.pushSlotsIncludingEnd(cursor, effectiveBlockEnd, duration, slots, blockBusy, apps);
+      this.pushSlotsIncludingEnd(cursor, lastStart, duration, slots, busy, apps);
     }
 
-    return Array.from(new Set(slots)).sort(
-      (a, b) => this.toMinutes(a) - this.toMinutes(b)
-    );
+    const result = Array.from(new Set(slots)).sort((a, b) => toMinutes(a) - toMinutes(b));
+    // Hoje: só horas que ainda não passaram (no fuso do estúdio)
+    return date === now.date ? result.filter((t) => toMinutes(t) > now.minutes) : result;
   };
-
-
-
-  private getLastPossibleStartTime(blockEnd: number, duration: number): number {
-    if (duration === 45) return this.toMinutes("19:45");
-    if (duration === 60) return this.toMinutes("19:30");
-    if (duration < 45) return this.toMinutes("19:30");
-    return this.toMinutes("19:30");
-  }
 
   private pushSlots(
     gapStart: number,
@@ -200,7 +205,7 @@ class AppointmentService {
     const effectiveEnd = Math.min(gapEnd, maxEnd);
 
     while (cursor <= effectiveEnd) {
-      const timeStr = this.toTimeString(cursor);
+      const timeStr = toTimeString(cursor);
       if (
         this.isSlotAvailable(cursor, duration, busy) &&
         !this.hasTimeConflict(existingAppointments, timeStr, duration)
@@ -221,7 +226,7 @@ class AppointmentService {
   ) {
     let cursor = gapStart;
     while (cursor <= gapEnd) {
-      const timeStr = this.toTimeString(cursor);
+      const timeStr = toTimeString(cursor);
       if (
         this.isSlotAvailable(cursor, duration, busy) &&
         !this.hasTimeConflict(existingAppointments, timeStr, duration)
@@ -237,11 +242,11 @@ class AppointmentService {
     newTime: string,
     newDur: number
   ): boolean {
-    const start = this.toMinutes(newTime);
+    const start = toMinutes(newTime);
     const end = start + newDur;
     return appts.some((appt) => {
       const d = (appt.serviceId as any).duration as number;
-      const s = this.toMinutes(appt.time);
+      const s = toMinutes(appt.time);
       const e = s + d;
       return !(end <= s || start >= e);
     });
@@ -256,39 +261,6 @@ class AppointmentService {
     return !busy.some(({ start: bStart, end: bEnd }) => !(end <= bStart || start >= bEnd));
   }
 
-  private isWithinAppointmentHours(startTime: string, duration: number): boolean {
-    const start = this.toMinutes(startTime);
-    return AVAILABLE_APPOINTMENT_SLOTS.some(({ start: s, end: e }) => {
-      const sMin = this.toMinutes(s);
-      const eMin = this.toMinutes(e);
-
-      if (start < sMin) return false;
-
-      if (sMin === this.toMinutes("14:30")) {
-        if (duration === 45 && start > this.toMinutes("19:45")) return false;
-        if (duration === 60 && start > this.toMinutes("19:30")) return false;
-        if (duration < 45 && start > this.toMinutes("19:30")) return false;
-        if (duration > 60 && start > this.toMinutes("19:30")) return false;
-      }
-
-      if (sMin === this.toMinutes("09:30") && start > this.toMinutes("12:30")) {
-        return false;
-      }
-
-      return true;
-    });
-  }
-
-  private toMinutes(time: string): number {
-    const [h, m] = time.split(":").map(Number);
-    return h * 60 + m;
-  }
-
-  private toTimeString(mins: number): string {
-    const h = Math.floor(mins / 60);
-    const m = mins % 60;
-    return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
-  }
 }
 
 export default new AppointmentService();

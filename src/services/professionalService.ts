@@ -1,3 +1,4 @@
+import ScheduleExceptionModel from "../models/scheduleExceptionModel";
 import ProfessionalModel, { IProfessional } from "../models/professionalModel";
 
 class ProfessionalService {
@@ -18,7 +19,10 @@ class ProfessionalService {
   };
 
   delete = async (id: string): Promise<IProfessional | null> => {
-    return await ProfessionalModel.findByIdAndDelete(id);
+    const deleted = await ProfessionalModel.findByIdAndDelete(id);
+    // Sem isto, os bloqueios ficavam órfãos na agenda
+    if (deleted) await ScheduleExceptionModel.deleteMany({ professionalId: deleted._id });
+    return deleted;
   };
 }
 
