@@ -73,6 +73,8 @@ src/
 - `time`: Appointment time
 - `status`: Appointment status (CONFIRMED/CANCELED/FINISHED)
 - `isMissed`: Missed appointment flag
+- `canceledAt`: When the appointment was canceled (absent on older cancellations)
+- `canceledBy`: Who canceled it, STAFF (backoffice) or CUSTOMER (email link)
 - `cancelToken`: Unique token for cancellation
 
 ## 🔧 Installation
@@ -157,8 +159,10 @@ src/
 - `PATCH /api/appointment/:id` - Update appointment status
 - `GET /api/appointment/cancel/:token` - Cancel appointment by token
 - `POST /api/appointment/cancel/confirm/:token` - Confirm cancellation
+- `GET /api/appointments/missed` - Get all missed appointments (staff)
+- `GET /api/appointments/missed-candidates?search=` - Past appointments without a missed flag, by customer name, email or phone (staff)
 - `GET /api/appointments/missed/:email` - Get missed appointments by email
-- `PATCH /api/appointment/toggle-missed/:id` - Toggle missed flag
+- `PATCH /api/appointment/toggle-missed/:id` - Set or clear the missed flag (only from the appointment's own day)
 - `PATCH /api/appointments/reset-missed-count/:customerEmail` - Reset missed count
 
 ### Availability

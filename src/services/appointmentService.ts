@@ -88,15 +88,19 @@ class AppointmentService {
     id: string,
     status: string
   ): Promise<IAppointment | null> => {
-    const updated = await AppointmentModel.findByIdAndUpdate(
-      id,
-      { status },
+    const canceling = status === "CANCELED";
+    const updated = await AppointmentModel.findOneAndUpdate(
+      canceling ? { _id: id, status: { $ne: "CANCELED" } } : { _id: id },
+      canceling
+        ? { status, canceledAt: new Date(), canceledBy: "STAFF" }
+        : { status, $unset: { canceledAt: 1, canceledBy: 1 } },
       { new: true }
     ).populate("serviceId professionalId");
 
-    if (!updated) return null;
+    // Não existe, ou já estava cancelada: mantém a hora original e não repete o email
+    if (!updated) return this.getById(id);
 
-    if (status === "CANCELED") {
+    if (canceling) {
       const details = {
         date: updated.date,
         time: updated.time,
@@ -109,35 +113,6 @@ class AppointmentService {
     return updated;
   };
 
-  toggleMissedFlag = async (
-    id: string,
-    isMissed: boolean
-  ): Promise<IAppointment | null> => {
-    const updated = await AppointmentModel.findByIdAndUpdate(
-      id,
-      { isMissed: isMissed },
-      { new: true }
-    ).populate("serviceId professionalId");
-    return updated;
-  };
-
-  countMissedAppointmentsByEmail = async (email: string): Promise<number> => {
-    const count = await AppointmentModel.countDocuments({
-      customerEmail: email,
-      isMissed: true,
-    });
-    return count;
-  };
-
-  resetMissedCount = async (customerEmail: string): Promise<number> => {
-    const result = await AppointmentModel.updateMany(
-      { customerEmail: customerEmail, isMissed: true },
-      { isMissed: false }
-    );
-    return result.modifiedCount;
-  };
-
-
   getByCancelToken = async (token: string): Promise<IAppointment | null> => {
     return AppointmentModel.findOne({ cancelToken: token }).populate("serviceId professionalId");
   };
@@ -145,7 +120,7 @@ class AppointmentService {
   cancelByToken = async (token: string): Promise<IAppointment | null> => {
     const appt = await AppointmentModel.findOneAndUpdate(
       { cancelToken: token, status: "CONFIRMED" },
-      { status: "CANCELED" },
+      { status: "CANCELED", canceledAt: new Date(), canceledBy: "CUSTOMER" },
       { new: true }
     ).populate("serviceId professionalId");
 

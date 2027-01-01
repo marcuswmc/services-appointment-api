@@ -10,6 +10,8 @@ export interface IAppointment extends Document {
   time: string;
   status: "CONFIRMED" | "CANCELED" | "FINISHED";
   isMissed: boolean;
+  canceledAt?: Date;
+  canceledBy?: "STAFF" | "CUSTOMER";
   cancelToken: mongoose.Types.ObjectId;
 }
 
@@ -23,6 +25,9 @@ const AppointmentSchema = new Schema({
   time: { type: String, required: true },
   status: { type: String, enum: ["CONFIRMED", "CANCELED", "FINISHED"], default: "CONFIRMED" },
   isMissed: { type: Boolean, default: false },
+  // Quando e por quem foi cancelada. Não existem nos cancelamentos anteriores a estes campos
+  canceledAt: { type: Date },
+  canceledBy: { type: String, enum: ["STAFF", "CUSTOMER"] },
   cancelToken: { type: mongoose.Schema.Types.ObjectId, unique: true },
 });
 

@@ -1,5 +1,6 @@
 import { Request, Response } from "express";
 import AppointmentService from "../services/appointmentService";
+import MissedAppointmentService from "../services/missedAppointmentService";
 import { IAppointment } from "../models/appointmentModel";
 import { ScheduleError } from "../services/scheduleService";
 
@@ -21,6 +22,7 @@ class AppointmentController {
       );
       if (!appointment) {
         res.status(404).json({ message: "Appointment not found" });
+        return;
       }
 
       res.json(appointment);
@@ -75,6 +77,7 @@ class AppointmentController {
 
       if (!["CANCELED", "FINISHED"].includes(status)) {
         res.status(400).json({ message: "Invalid status" });
+        return;
       }
 
       const updatedAppointment = await AppointmentService.updateStatus(
@@ -84,6 +87,7 @@ class AppointmentController {
 
       if (!updatedAppointment) {
         res.status(404).json({ message: "Appointment not found" });
+        return;
       }
 
       res.json(updatedAppointment);
@@ -101,6 +105,7 @@ class AppointmentController {
         res
           .status(404)
           .json({ message: "Appointment not found or already canceled" });
+        return;
       }
 
       // Pergunta ao usuário antes de cancelar
@@ -130,11 +135,39 @@ class AppointmentController {
         res
           .status(404)
           .json({ message: "Appointment not found or already canceled" });
+        return;
       }
 
       res.json({ message: "Appointment successfully canceled" });
     } catch (error) {
       res.status(500).json({ message: "Failed to cancel appointment" });
+    }
+  };
+
+  getMissed = async (_req: Request, res: Response) => {
+    try {
+      res.json(await MissedAppointmentService.getAll());
+    } catch (error) {
+      console.error("Falha ao obter as faltas:", error);
+      res.status(500).json({ message: "Falha ao obter as faltas" });
+    }
+  };
+
+  searchMissedCandidates = async (req: Request, res: Response) => {
+    try {
+      const search =
+        typeof req.query.search === "string" ? req.query.search.trim() : "";
+      if (search.length < 2) {
+        res
+          .status(400)
+          .json({ message: "Escreva pelo menos 2 caracteres para pesquisar." });
+        return;
+      }
+
+      res.json(await MissedAppointmentService.findCandidates(search));
+    } catch (error) {
+      console.error("Falha ao pesquisar marcações:", error);
+      res.status(500).json({ message: "Falha ao pesquisar marcações" });
     }
   };
 
@@ -144,21 +177,26 @@ class AppointmentController {
       const { isMissed } = req.body;
 
       if (typeof isMissed !== "boolean") {
-         res.status(400).json({
+        res.status(400).json({
           message: "Valor inválido para 'isMissed'. Deve ser true ou false.",
         });
+        return;
       }
 
-      const updatedAppointment = await AppointmentService.toggleMissedFlag(
-        id,
-        isMissed
-      );
-
-      if (!updatedAppointment) {
-         res.status(404).json({ message: "Agendamento não encontrado" });
+      const appointment = await AppointmentService.getById(id);
+      if (!appointment) {
+        res.status(404).json({ message: "Agendamento não encontrado" });
+        return;
       }
 
-      res.json(updatedAppointment);
+      if (isMissed && MissedAppointmentService.isInFuture(appointment)) {
+        res.status(400).json({
+          message: "Só é possível marcar falta a partir do dia da marcação.",
+        });
+        return;
+      }
+
+      res.json(await MissedAppointmentService.setMissed(id, isMissed));
     } catch (error: any) {
       console.error("Falha ao alternar a flag de falta:", error);
       res.status(500).json({
@@ -171,8 +209,7 @@ class AppointmentController {
   getMissedByEmail = async (req: Request, res: Response) => {
     try {
       const { email } = req.params;
-      const missedCount =
-        await AppointmentService.countMissedAppointmentsByEmail(email);
+      const missedCount = await MissedAppointmentService.countByEmail(email);
       res.json({ email, missedCount });
     } catch (error: any) {
       console.error("Falha ao obter agendamentos perdidos por email:", error);
@@ -186,7 +223,7 @@ class AppointmentController {
   resetMissedCount = async (req: Request, res: Response) => {
     try {
       const { customerEmail } = req.params;
-      const modifiedCount = await AppointmentService.resetMissedCount(
+      const modifiedCount = await MissedAppointmentService.resetByEmail(
         customerEmail
       );
       res.json({
@@ -195,12 +232,10 @@ class AppointmentController {
       });
     } catch (error: any) {
       console.error("Falha ao redefinir as flags de falta:", error);
-      res
-        .status(500)
-        .json({
-          message: "Falha ao redefinir as flags de falta",
-          error: error.message,
-        });
+      res.status(500).json({
+        message: "Falha ao redefinir as flags de falta",
+        error: error.message,
+      });
     }
   };
 }
