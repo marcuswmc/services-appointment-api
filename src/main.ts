@@ -8,6 +8,7 @@ import professionalRoutes from'./routers/professionalRoutes'
 import appointmentRoutes from'./routers/appointmentRoutes'
 import categoryRoutes from './routers/categoryRoutes';
 import availabilityRoutes from './routers/availabilityRoutes';
+import scheduleRoutes from './routers/scheduleRoutes';
 
 
 const PORT = process.env.PORT || 5000;
@@ -27,6 +28,7 @@ app.use('/api', servicesRoutes);
 app.use('/api', professionalRoutes);
 app.use('/api', categoryRoutes);
 app.use('/api', availabilityRoutes);
+app.use('/api', scheduleRoutes);
 
 const connectDB = async () => {
   try {

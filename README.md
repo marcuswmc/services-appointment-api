@@ -162,8 +162,22 @@ src/
 - `PATCH /api/appointments/reset-missed-count/:customerEmail` - Reset missed count
 
 ### Availability
-- `GET /api/availability` - Get availability
-- `POST /api/availability` - Create availability
+- `GET /api/availability?professionalId&serviceId&date` - Free start times for a day (`["09:30", ...]`)
+- `GET /api/availability/days?professionalId&month=yyyy-MM` - Closed days of a month (`{ month, closedDates }`)
+
+### Schedule (staff)
+The schedule lives in the database. Until a `StudioSchedule` exists, the API uses `DEFAULT_WEEKLY` (`scheduleService.ts`).
+- `GET /api/schedule/studio` - Studio weekly hours
+- `PUT /api/schedule/studio` - Update studio weekly hours (ADMIN)
+- `PUT /api/professional/:id/schedule` - Weekly hours of a professional, `null` to follow the studio (ADMIN)
+- `GET /api/schedule/exceptions?from&to&professionalId` - List closed days, blocks and extra open days
+- `POST /api/schedule/exceptions/preview` - Bookings an exception would affect, without saving
+- `POST /api/schedule/exceptions` - Create an exception
+- `PUT /api/schedule/exceptions/:id` - Update an exception
+- `DELETE /api/schedule/exceptions/:id` - Delete an exception
+
+Periods are `{ start, lastStart }`: first and last time a booking can **start**. The optional `lastStartLong` is the last start for services over 45 minutes. Blocks are `{ from, to }`, with `to` excluded.
+Writes return `conflicts`: confirmed bookings left outside the schedule. Nothing is cancelled automatically.
 
 ## 🔐 Authentication
 
@@ -194,6 +208,8 @@ Professional profile images are handled through Cloudinary integration using Mul
 - `npm run build` - Build TypeScript to JavaScript
 - `npm start` - Start production server
 - `npm run prestart` - Build before starting production
+- `npx tsx scripts/migrate-schedule.ts` - Import the schedule that was hardcoded in the website (dry run; add `--apply` to write)
+- `npx tsx scripts/compare-slots.ts --days 60` - Compare old and new free times (read only)
 
 ## 🔒 Security Features
 

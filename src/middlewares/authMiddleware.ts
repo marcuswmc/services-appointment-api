@@ -25,6 +25,7 @@ export function checkRole(roles: string[]) {
         return;
       }
 
+      req.user = { id: String(decodedToken.id), role: decodedToken.role };
       next();
     } catch (error) {
       // 401 (e não 403) para o backoffice saber que tem de voltar a fazer login
