@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import AppointmentService from "../services/appointmentService";
 import { IAppointment } from "../models/appointmentModel";
+import { ScheduleError } from "../services/scheduleService";
 
 class AppointmentController {
   getAll = async (req: Request, res: Response) => {
@@ -51,6 +52,14 @@ class AppointmentController {
       } as IAppointment);
       res.status(201).json(newAppointment);
     } catch (error: any) {
+      // Horário ocupado, dia fechado, dados inválidos: resposta esperada, não é uma falha do servidor
+      if (error instanceof ScheduleError) {
+        res.status(error.status).json({
+          message: "Failed to create appointment",
+          error: error.message,
+        });
+        return;
+      }
       console.error("Failed to create appointment:", error);
       res.status(500).json({
         message: "Failed to create appointment",
