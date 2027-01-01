@@ -92,8 +92,8 @@ class AppointmentService {
     const updated = await AppointmentModel.findOneAndUpdate(
       canceling ? { _id: id, status: { $ne: "CANCELED" } } : { _id: id },
       canceling
-        ? { status, canceledAt: new Date() }
-        : { status, $unset: { canceledAt: 1 } },
+        ? { status, canceledAt: new Date(), canceledBy: "STAFF" }
+        : { status, $unset: { canceledAt: 1, canceledBy: 1 } },
       { new: true }
     ).populate("serviceId professionalId");
 
@@ -120,7 +120,7 @@ class AppointmentService {
   cancelByToken = async (token: string): Promise<IAppointment | null> => {
     const appt = await AppointmentModel.findOneAndUpdate(
       { cancelToken: token, status: "CONFIRMED" },
-      { status: "CANCELED", canceledAt: new Date() },
+      { status: "CANCELED", canceledAt: new Date(), canceledBy: "CUSTOMER" },
       { new: true }
     ).populate("serviceId professionalId");
 

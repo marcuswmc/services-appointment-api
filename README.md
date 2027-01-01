@@ -74,6 +74,7 @@ src/
 - `status`: Appointment status (CONFIRMED/CANCELED/FINISHED)
 - `isMissed`: Missed appointment flag
 - `canceledAt`: When the appointment was canceled (absent on older cancellations)
+- `canceledBy`: Who canceled it, STAFF (backoffice) or CUSTOMER (email link)
 - `cancelToken`: Unique token for cancellation
 
 ## 🔧 Installation
